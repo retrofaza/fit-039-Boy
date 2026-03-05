@@ -10,7 +10,7 @@
 
 #define MP3_FREQ 44100
 #define MP3_BUFSIZE 8192
-#define MP3_AUDIOBUF 1024
+#define MP3_AUDIOBUF 4096
 
 int mp3_init(void);             /* Init sound system */
 int mp3_load(char *name);       /* Load mp3 file     */

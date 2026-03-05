@@ -3,6 +3,7 @@
 #define WAVEFRONT_H
 
 #include <math.h>
+#include <GL/gl.h> 
 
 #define TYPE_OBJECT 1
 #define TYPE_PIVOT 2
@@ -18,8 +19,9 @@ typedef struct mtl_type
             opacity,
             shininess;
 
-    int tnumber,
-        tx,ty;
+    GLuint tnumber;
+
+    int tx,ty;
 
     unsigned char *texture;
 

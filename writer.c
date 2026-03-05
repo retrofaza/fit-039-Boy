@@ -3,7 +3,7 @@
 #include "wavefront.h"
 #include "gl_render.h"
 #include "writer.h"
-#include <SDL_opengl.h>
+#include <SDL/SDL_opengl.h>
 
 SCENE fnt;
 

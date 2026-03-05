@@ -96,7 +96,7 @@ void render_object(SCENE *s,OBJ *o,int type)
     /* "Cartoon rendered" object */
     if(type&RENDER_CARTOON)
     {
-        glLineWidth(3.0);
+       // glLineWidth(3.0);
         glColor3f(0,0,0);
         glDisable(GL_LIGHTING);
         glEnable(GL_CULL_FACE);
@@ -161,7 +161,7 @@ void render_object(SCENE *s,OBJ *o,int type)
         else
             glEnable(GL_LIGHTING);
 
-        glLineWidth(2.0);
+        //glLineWidth(2.0);
         lighti=0;
         while(p!=NULL)
         {

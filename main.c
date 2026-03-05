@@ -7,8 +7,8 @@
 #include <string.h>
 #include <stdio.h>
 
-#include <SDL.h>
-#include <SDL_opengl.h>
+#include <SDL/SDL.h>
+#include <SDL/SDL_opengl.h>
 
 #include "wavefront.h"
 #include "gl_render.h"
@@ -20,9 +20,15 @@
 #include "houses.h"
 #include "mp3.h"
 
+#ifdef __AROS__
+#include <workbench/startup.h>
+#include <proto/icon.h>
+#include <proto/dos.h>
+#endif
+
 #ifndef XS
-#define XS 1024
-#define YS 768
+#define XS 800
+#define YS 600
 #endif
 
 #define WORM_STEPS 50
@@ -45,6 +51,46 @@ void rendertext(int xs,int ys);
 int bg_beat[]=    {0,      48,     96,       128, -1};
 float bg_rgb[][3]={{1,1,1},{0,0,0},{0.8,0,0},{1,1,1}};
 
+int xs=XS, ys=YS, fs=0, fsaa=1, sound=1,
+    text=0, pink=0; // All sorts of demo parameters
+
+int baseFlags = SDL_OPENGL | SDL_DOUBLEBUF;
+
+
+#ifdef __AROS__
+void CheckAROSTooltypes(int argc, char* argv[])
+{
+    struct DiskObject* diskObj = NULL;
+    char* programName = NULL;
+
+    if (argc == 0) {
+        // Uruchomienie z ikony (Workbench)
+        struct WBStartup* wbs = (struct WBStartup*)argv;
+        if (wbs->sm_NumArgs > 0) {
+            BPTR oldDir = CurrentDir(wbs->sm_ArgList[0].wa_Lock);
+            diskObj = GetDiskObject(wbs->sm_ArgList[0].wa_Name);
+            CurrentDir(oldDir);
+        }
+    } else {
+        // Uruchomienie z CLI - sprawdzamy ikonę pliku binarnego
+        diskObj = GetDiskObject(argv[0]);
+    }
+
+    if (diskObj) {
+        // Szukamy "FULLSCREEN"
+        char* val = FindToolType(diskObj->do_ToolTypes, "FULLSCREEN");
+        if (val) {
+            // Jeśli Tooltype istnieje i jest ustawiony na "true" lub "yes"
+            if (MatchToolValue(val, "true") || MatchToolValue(val, "yes")) {
+                fs = SDL_FULLSCREEN;
+            }
+        }
+        FreeDiskObject(diskObj);
+    }
+}
+#endif
+
+
 int main(int argc,char *argv[])
 {
     int n,i,quit=0,start,tid,tid2,beat=0,beat2=0,pbeat=-1,
@@ -54,8 +100,7 @@ int main(int argc,char *argv[])
     double d,d2,th,x,y,mx=0,my=0;
     char charz[100];
     SDL_Event e;
-    int     xs=XS,ys=YS,fs=SDL_FULLSCREEN,fsaa=1,sound=1,
-            text=0,pink=0; // All sorts of demo parameters
+
     float   br=1,bg=1,bb=1;
     
     SCENE   graf,bloms,clown,butt,arrow,listen,gun,pointer,curve,
@@ -72,6 +117,8 @@ int main(int argc,char *argv[])
             sound=0;
         if(!strcmp(argv[n],"-w"))
             fs=0;
+	if(!strcmp(argv[n],"-fs"))
+    	    fs = SDL_FULLSCREEN;
         if(!strcmp(argv[n],"-text"))
             text=1;
         if(!strcmp(argv[n],"-pink"))
@@ -92,6 +139,10 @@ int main(int argc,char *argv[])
     if(argv[0][strlen(argv[0])-1]=='w')
         fs=0;
 
+#ifdef __AROS__
+    CheckAROSTooltypes(argc, argv);
+#endif
+
     // Load tune
     if(sound)
     {
@@ -110,17 +161,33 @@ int main(int argc,char *argv[])
                 return(EXIT_FAILURE);
     }
 
-    SDL_Init(SDL_INIT_VIDEO+SDL_INIT_TIMER);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
-    SDL_GL_SetAttribute(SDL_GL_SWAP_CONTROL,1);
-    if(fsaa)
-    {
-        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS,1);
-        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES,4);
-    }
-    SDL_SetVideoMode(xs,ys,32,SDL_OPENGL+fs);
-    SDL_WM_SetCaption("fit-039: Boy",0);
-    SDL_ShowCursor(0);
+
+
+
+   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0) {
+    fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
+    return 1;
+}
+
+SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+SDL_GL_SetAttribute(SDL_GL_SWAP_CONTROL, 1);
+if (fsaa) {
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
+}
+
+int videoFlags = baseFlags | fs;  // fs może być 0 albo SDL_FULLSCREEN
+
+SDL_Surface *screen = SDL_SetVideoMode(xs, ys, 32, videoFlags);
+if (!screen) {
+    fprintf(stderr, "SDL_SetVideoMode failed: %s\n", SDL_GetError());
+    return 1;
+}
+
+SDL_WM_SetCaption("fit-039: Boy", NULL);
+SDL_ShowCursor(0);
+
+
 
     // Load and set up 3D objs
     set_path("data/");
@@ -248,6 +315,9 @@ int main(int argc,char *argv[])
                 glVertex2f(-30+120.0*n/mp3_floatvals,+fabs(mp3_floatbuf[n]*7.0)+0.3);
             }
             glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after Sample curve block X\n", err);
         }
 
         // Stooges
@@ -329,6 +399,9 @@ int main(int argc,char *argv[])
                     glVertex2f(cos(th)*d,sin(th)*d);
                 }
                 glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("OpenGL error after ring draw: %x\n", err);
             }
 
         // Blomstedt
@@ -380,6 +453,9 @@ int main(int argc,char *argv[])
                     glVertex2f(4.0*i/(float)WORM_STEPS,d+th);
                 }
                 glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("OpenGL error after marianne draw: %x\n", err);
             }
         }
 
@@ -475,7 +551,7 @@ int main(int argc,char *argv[])
                 glTranslatef(n*BUTTDIST,0,0);
                 glCallList(LIST_BUTT);
             }
-            glLineWidth(1);
+            //glLineWidth(1);
             glColor3f(0,0,0);
             for(n=0;n<10;n++)
             {
@@ -483,6 +559,10 @@ int main(int argc,char *argv[])
                 glVertex3f(-1000,-1,n/2.0-2);
                 glVertex3f(1000,-1,n/2.0-2);
                 glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after archery block X\n", err);
+
             }
             for(n=0;n<ARROWS;n++)
             {
@@ -580,6 +660,10 @@ int main(int argc,char *argv[])
                     for(d=0;d<=M_PI*2;d+=0.1)
                         glVertex2f(cos(d)*d2,sin(d)*d2);
                     glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after Moon block X\n", err);
+
                 }
             else
             {
@@ -626,7 +710,7 @@ int main(int argc,char *argv[])
         {
             glColor3f(0,0,0);
             glLoadIdentity();
-            glLineWidth(2);
+            //glLineWidth(1);
             for(n=0;n<10;n++)
             {
                 d=-3.8-n/4.3;
@@ -636,6 +720,9 @@ int main(int argc,char *argv[])
                   glVertex3f(10,d+(0.02+n/27.0),-10);
                   glVertex3f(-10,d+(0.02+n/27.0),-10);
                 glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after luckylines block X\n", err);
             }
         }
 
@@ -762,6 +849,10 @@ int main(int argc,char *argv[])
             glVertex3f(10,10,-1);
             glVertex3f(-10,10,-1);
             glEnd();
+
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after Fades block X\n", err);
             glDisable(GL_BLEND);
         }
 
@@ -808,6 +899,9 @@ int main(int argc,char *argv[])
                 glVertex2f(cos(i*M_PI*2.0/80.0)*d2,sin(i*M_PI*2.0/80.0)*d2);
             }
             glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after Round the edges block X\n", err);
         }
 
         SDL_GL_SwapBuffers();
@@ -818,10 +912,36 @@ int main(int argc,char *argv[])
         {
             if(e.type==SDL_QUIT)
                 quit=1;
-            if(e.type==SDL_KEYDOWN)
+            if(e.type==SDL_KEYDOWN) {
                 if(e.key.keysym.sym==SDLK_ESCAPE)
                     quit=1;
 
+    if(e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)) {
+        // Logika przełączania: jeśli jest FS, ustaw 0. Jeśli jest 0, ustaw FS.
+        if (fs == SDL_FULLSCREEN) {
+            fs = 0;
+        } else {
+            fs = SDL_FULLSCREEN;
+        }
+
+        // Re-inicjalizacja trybu graficznego
+        screen = SDL_SetVideoMode(xs, ys, 32, baseFlags | fs);
+
+        if (!screen) {
+            fprintf(stderr, "Błąd zmiany trybu: %s\n", SDL_GetError());
+            // Opcjonalny fallback: spróbuj wrócić do poprzedniego stanu
+            fs = (fs == SDL_FULLSCREEN) ? 0 : SDL_FULLSCREEN;
+            SDL_SetVideoMode(xs, ys, 32, baseFlags | fs);
+        }
+
+        // AROS/Amiga specyfika: ukrycie kursora po zmianie ekranu
+        SDL_ShowCursor(SDL_DISABLE);
+        
+        // Ważne: Na AROS niektóre sterowniki wymagają odświeżenia Viewportu 
+        // po zmianie trybu, by obraz nie był przesunięty
+        glViewport(0, 0, xs, ys);
+    }
+}
             if(e.type==SDL_MOUSEMOTION)
             {
                 mx=(e.motion.x-XS/2)/70.0;
@@ -849,6 +969,8 @@ int main(int argc,char *argv[])
 #define GRIDDIV 5
 
 /* Recursively divide the grid */
+
+/*
 void split(float x1,float y1, float x2,float y2, int depth)
 {
     float   mx,my;
@@ -874,16 +996,58 @@ void split(float x1,float y1, float x2,float y2, int depth)
         split(mx,my, x2,y2, depth+1);
         split(mx,y1, mx,my, depth+1);
 
-        if(depth<GRIDDIV-3)
+        if(depth<GRIDDIV-3) {
             glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after GRIDDIV block X\n", err);
+}
+
     }
 }
+
+*/
+void split(float x1,float y1, float x2,float y2, int depth)
+{
+    float   mx,my;
+
+    if(depth>GRIDDIV)
+        return;
+
+    if(rand()%3!=0)
+    {
+        mx=(x1+x2)*0.5;
+        my=(y1+y2)*0.5;
+
+        // Rysuj linie tylko dla określonej głębokości
+        if(depth<GRIDDIV-3)
+        {
+            glBegin(GL_LINES); // Rozpocznij rysowanie
+            glVertex2f(mx,y2);
+            glVertex2f(mx,y1);
+            glVertex2f(x1,my);
+            glVertex2f(x2,my);
+            glEnd(); // Zakończ rysowanie od razu
+            GLenum err = glGetError(); // Sprawdź błąd od razu po glEnd
+            if (err != GL_NO_ERROR)
+                printf("GL error %x after GRIDDIV segment draw\n", err);
+        }
+
+        // Następnie wywołaj rekurencyjnie dla podziałów
+        // Ważne: te wywołania rekurencyjne NIE MOGĄ być wewnątrz bloku glBegin/glEnd
+        split(x1,my, mx,y2, depth+1);
+        split(x1,y1, mx,my, depth+1);
+        split(mx,my, x2,y2, depth+1);
+        split(mx,y1, mx,my, depth+1);
+    }
+}
+
 
 void gridi(double phase)
 {
     int x,y;
 
-    glLineWidth(2);
+    //glLineWidth(1);
     srand(1);
 
     for(y=0;y<GRIDS;y++)
@@ -896,12 +1060,15 @@ void gridi(double phase)
             glVertex2f(GRIDSZ,GRIDSZ);
             glVertex2f(GRIDSZ,0);
             glEnd();
+GLenum err = glGetError();
+if (err != GL_NO_ERROR)
+    printf("GL error %x after gridi block X\n", err);
         
             split(0,0,GRIDSZ,GRIDSZ,0);
             glPopMatrix();
         }
 
-    glLineWidth(1);
+    //glLineWidth(1);
 }
 
 void rendertext(int xs,int ys)

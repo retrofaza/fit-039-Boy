@@ -1,7 +1,7 @@
 
 #include <stdlib.h>
 #include <math.h>
-#include <SDL_opengl.h>
+#include <SDL/SDL_opengl.h>
 #include "gl_render.h"
 #include "houses.h"
 #include "mp3.h"
@@ -35,7 +35,7 @@ void houses(int tid,int eff)
 
         if(eff)
         {
-            glLineWidth(4);
+           // glLineWidth(4);
             glColor3f(0.8,0.08,0.08);
 
             glBegin(GL_LINE_STRIP);

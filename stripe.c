@@ -4,7 +4,7 @@
 #include "wavefront.h"
 #include "vecmat.h"
 #include <stdlib.h>
-#include <SDL_opengl.h>
+#include <SDL/SDL_opengl.h>
 #include <math.h>
 
 #define PTS 50

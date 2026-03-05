@@ -1,7 +1,7 @@
 
 #include "stiks.h"
 #include <math.h>
-#include <SDL_opengl.h>
+#include <SDL/SDL_opengl.h>
 #include <stdlib.h>
 
 #define MAXLEVEL 5

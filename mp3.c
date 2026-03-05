@@ -8,7 +8,7 @@
 #include "mpglib/mpglib.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include <SDL.h>
+#include <SDL/SDL.h>
 #include <math.h>
 
 static int pos,retval,allocated,bufdata,finished,filelen;
